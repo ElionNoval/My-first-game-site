@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realistic Racing Games Suite</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.18.0/matter.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #f093fb 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            padding: 20px;
+        }
+
+        .particles {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #ffd700;
+            border-radius: 50%;
+            animation: float 5s linear infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
+        }
+
+        .menu {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .game-btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+        }
+
+        .game-btn:hover, .game-btn:focus {
+            background: rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            outline: 2px solid #ffd700;
+        }
+
+        .game-btn.active {
+            background: linear-gradient(45deg, #e63946, #f1c40f);
+            border-color: #e63946;
+        }
+
+        .game-container {
+            display: none;
+            max-width: 700px;
+            width: 90%;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 25px;
+            padding: 20px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            animation: fadeIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            z-index: 1;
+        }
+
+        .game-container.active {
+            display: block;
+            box-shadow: 0 0 40px rgba(230, 57, 70, 0.3);
+            border: 2px solid #e63946;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 2.5em;
+            text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5);
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #e63946, #f1c40f, #1e90ff, #ff6b6b);
+            background-size: 400% 400%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientShift 4s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        h2 {
+            font-size: 1.8em;
+            margin-bottom: 15px;
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.1em;
+            font-weight: 600;
+            margin: 15px 0;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 12px;
+            border-radius: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, #e63946, #f1c40f);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin: 10px;
+            font-size: 1em;
+        }
+
+        .btn:hover, .btn:focus {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+            outline: 2px solid #ffd700;
+        }
+
+        /* RPS Styles */
+        .rps-buttons {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .rps-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: none;
+            font-size: 1.8em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .rps-btn:hover, .rps-btn:focus {
+            transform: scale(1.1);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+            outline: 2px solid #ffd700;
+        }
+
+        .rps-btn.rock { background: linear-gradient(45deg, #d00000, #ff4d4d); }
+        .rps-btn.paper { background: linear-gradient(45deg, #a8e6cf, #88d8a3); }
+        .rps-btn.scissors { background: linear-gradient(45deg, #fdcb6e, #e17055); }
+
+        .rps-result {
+            margin: 15px 0;
+            font-size: 1.3em;
+            font-weight: 600;
+            min-height: 60px;
+            transition: all 0.5s ease;
+        }
+
+        .rps-result.win { color: #1e90ff; animation: celebrate 1s ease-in-out; }
+        .rps-result.lose { color: #e63946; animation: shake 0.5s ease-in-out; }
+        .rps-result.tie { color: #ffd700; animation: bounce 0.5s ease-in-out; }
+
+        .vs {
+            font-size: 1.8em;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        @keyframes celebrate {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.2) rotate(-5deg); }
+            75% { transform: scale(1.2) rotate(5deg); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+
+        /* Tic Tac Toe Styles */
+        .ttt-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 300px;
+            margin: 15px auto;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .ttt-cell {
+            width: 90px;
+            height: 90px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .ttt-cell:hover:not(.x):not(.o), .ttt-cell:focus {
+            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.3);
+            outline: 2px solid #ffd700;
+        }
+
+        .ttt-cell.x { color: #e63946; }
+        .ttt-cell.o { color: #1e90ff; }
+
+        .ttt-cell.placing {
+            animation: place 0.4s ease-out;
+        }
+
+        @keyframes place {
+            0% { transform: scale(0) rotate(180deg); opacity: 0; }
+            50% { transform: scale(1.2) rotate(90deg); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .ttt-cell.win-cell {
+            background: linear-gradient(45deg, #ffd700, #ffed4e);
+            animation: glow 1s infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 8px rgba(255, 215, 0, 0.5); }
+            to { box-shadow: 0 0 16px rgba(255, 215, 0, 1); }
+        }
+
+        .ttt-status {
+            margin: 15px 0;
+            font-size: 1.1em;
+            font-weight: 600;
+            min-height: 40px;
+        }
+
+        /* Bottle Flip Styles */
+        .bottle-flip-container {
+            height: 320px;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            perspective: 1200px;
+            margin: 15px 0;
+        }
+
+        .bottle {
+            width: 60px;
+            height: 140px;
+            background: linear-gradient(0deg, #1e90ff 0%, #87ceeb 50%, #1e90ff 100%);
+            border-radius: 30px 30px 5px 5px;
+            position: relative;
+            cursor: pointer;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            transform-origin: bottom center;
+            transition: transform 0.2s ease;
+        }
+
+        .bottle.player { border: 3px solid #e63946; }
+        .bottle.computer { border: 3px solid #1e90ff; }
+
+        .bottle:hover:not(.flipping) {
+            transform: scale(1.05);
+        }
+
+        .bottle::before {
+            content: '';
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 14px;
+            height: 14px;
+            background: #4169e1;
+            border-radius: 50%;
+        }
+
+        .bottle::after {
+            content: '🍾';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.2em;
+        }
+
+        .bottle.flipping {
+            animation: flipBottle 1.8s cubic-bezier(0.34, 1.61, 0.7, 1) forwards;
+        }
+
+        @keyframes flipBottle {
+            0% { transform: translateY(0) rotateX(0deg); }
+            50% { transform: translateY(-140px) rotateX(1080deg); }
+            100% { transform: translateY(0) rotateX(0deg); }
+        }
+
+        .bottle.landed {
+            animation: landBottle 0.5s ease-out forwards;
+        }
+
+        @keyframes landBottle {
+            0% { transform: translateY(0) rotateX(0deg); }
+            50% { transform: translateY(-20px) rotateX(10deg); }
+            100% { transform: translateY(0) rotateX(0deg); }
+        }
+
+        .bottle.failed {
+            animation: failBottle 0.5s ease-out forwards;
+        }
+
+        @keyframes failBottle {
+            0% { transform: translateY(0) rotateX(0deg); }
+            50% { transform: translateY(-20px) rotateX(15deg); }
+            100% { transform: translateY(0) rotateX(0deg) rotateZ(90deg); }
+        }
+
+        .bottle-result {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin: 15px 0;
+            min-height: 60px;
+        }
+
+        /* Racing Styles */
+        .race-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 400px;
+            margin: 15px auto;
+            overflow: hidden;
+            border-radius: 15px;
+            border: 3px solid #e63946;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        #race-canvas {
+            width: 100%;
+            height: 100%;
+            background: #222;
+        }
+
+        .race-status {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin: 15px 0;
+            min-height: 60px;
+        }
+
+        .race-laps {
+            font-size: 1em;
+            margin-top: 10px;
+            color: #ffd700;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .menu { gap: 8px; flex-direction: column; }
+            .game-btn { padding: 10px 20px; font-size: 0.9em; }
+            h1 { font-size: 2em; }
+            h2 { font-size: 1.5em; }
+            .score-board { flex-direction: column; gap: 10px; }
+            .rps-btn { width: 60px; height: 60px; font-size: 1.5em; }
+            .ttt-cell { width: 80px; height: 80px; font-size: 2em; }
+            .bottle { width: 50px; height: 120px; }
+            .bottle::before { width: 12px; height: 12px; top: -12px; }
+            .bottle::after { font-size: 1em; top: -10px; }
+            .bottle-flip-container { height: 280px; }
+            .race-container { max-width: 500px; height: 350px; }
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 10px; }
+            .game-container { padding: 15px; }
+            .rps-buttons { flex-direction: column; align-items: center; }
+            .ttt-board { gap: 5px; padding: 10px; }
+            .ttt-cell { width: 70px; height: 70px; font-size: 1.8em; }
+            .bottle { width: 45px; height: 100px; }
+            .bottle-flip-container { height: 240px; }
+            .race-container { max-width: 400px; height: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    <h1>Realistic Racing Games Suite</h1>
+    <div class="menu">
+        <button class="game-btn active" data-game="rps" aria-label="Rock Paper Scissors">Rock Paper Scissors</button>
+        <button class="game-btn" data-game="ttt" aria-label="Tic Tac Toe">Tic Tac Toe</button>
+        <button class="game-btn" data-game="bottle" aria-label="Bottle Flip">Bottle Flip</button>
+    </div>
+
+    <!-- RPS Game -->
+    <div class="game-container active" id="rps-game">
+        <h2>Rock Paper Scissors</h2>
+        <div class="score-board">
+            <div>You: <span id="rps-player-score">0</span></div>
+            <div>Computer: <span id="rps-computer-score">0</span></div>
+        </div>
+        <div class="rps-buttons">
+            <button class="rps-btn rock" data-choice="rock" aria-label="Rock">✊</button>
+            <button class="rps-btn paper" data-choice="paper" aria-label="Paper">✋</button>
+            <button class="rps-btn scissors" data-choice="scissors" aria-label="Scissors">✌️</button>
+        </div>
+        <div class="vs">VS</div>
+        <div class="rps-result" id="rps-result">Choose your move!</div>
+        <button class="btn" id="rps-reset" aria-label="Reset Rock Paper Scissors">Reset</button>
+    </div>
+
+    <!-- Tic Tac Toe Game -->
+    <div class="game-container" id="ttt-game">
+        <h2>Tic Tac Toe vs Computer</h2>
+        <div class="score-board">
+            <div>You (X): <span id="ttt-player-score">0</span></div>
+            <div>Computer (O): <span id="ttt-computer-score">0</span></div>
+        </div>
+        <div class="ttt-board" id="ttt-board">
+            <div class="ttt-cell" data-index="0" role="button" tabindex="0" aria-label="Tic Tac Toe cell 0"></div>
+            <div class="ttt-cell" data-index="1" role="button" tabindex="0" aria-label="Tic Tac Toe cell 1"></div>
+            <div class="ttt-cell" data-index="2" role="button" tabindex="0" aria-label="Tic Tac Toe cell 2"></div>
+            <div class="ttt-cell" data-index="3" role="button" tabindex="0" aria-label="Tic Tac Toe cell 3"></div>
+            <div class="ttt-cell" data-index="4" role="button" tabindex="0" aria-label="Tic Tac Toe cell 4"></div>
+            <div class="ttt-cell" data-index="5" role="button" tabindex="0" aria-label="Tic Tac Toe cell 5"></div>
+            <div class="ttt-cell" data-index="6" role="button" tabindex="0" aria-label="Tic Tac Toe cell 6"></div>
+            <div class="ttt-cell" data-index="7" role="button" tabindex="0" aria-label="Tic Tac Toe cell 7"></div>
+            <div class="ttt-cell" data-index="8" role="button" tabindex="0" aria-label="Tic Tac Toe cell 8"></div>
+        </div>
+        <div class="ttt-status" id="ttt-status">Your turn (X)</div>
+        <button class="btn" id="ttt-reset" aria-label="Reset Tic Tac Toe">Reset</button>
+    </div>
+
+    <!-- Bottle Flip Game -->
+    <div class="game-container" id="bottle-game">
+        <h2>Bottle Flip Challenge</h2>
+        <div class="score-board">
+            <div>You: <span id="bottle-player-score">0</span></div>
+            <div>Computer: <span id="bottle-computer-score">0</span></div>
+        </div>
+        <div class="bottle-flip-container">
+            <div class="bottle player" id="player-bottle" aria-label="Player's bottle"></div>
+            <div class="vs">VS</div>
+            <div class="bottle computer" id="computer-bottle" aria-label="Computer's bottle"></div>
+        </div>
+        <div class="bottle-result" id="bottle-result">Click your bottle to flip!</div>
+        <button class="btn" id="bottle-reset" aria-label="Reset Bottle Flip">Reset Score</button>
+    </div>
+
+    <script>
+        // Audio Context
+        let audioContext = null;
+        function initAudio() {
+            if (typeof AudioContext !== 'undefined' && !audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        initAudio();
+
+        function playSound(type) {
+            if (!audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            switch (type) {
+                case 'click':
+                    oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    break;
+                case 'win':
+                    oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+                    oscillator.frequency.linearRampToValueAtTime(800, audioContext.currentTime + 0.5);
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                    break;
+                case 'lose':
+                    oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    break;
+                case 'tie':
+                    oscillator.frequency.setValueAtTime(500, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    break;
+                case 'place':
+                    oscillator.frequency.setValueAtTime(700, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    break;
+                case 'flip':
+                    oscillator.frequency.setValueAtTime(300, audioContext.currentTime);
+                    oscillator.frequency.linearRampToValueAtTime(700, audioContext.currentTime + 1.8);
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1.8);
+                    break;
+                case 'success':
+                    oscillator.frequency.setValueAtTime(900, audioContext.currentTime);
+                    oscillator.frequency.linearRampToValueAtTime(1100, audioContext.currentTime + 0.3);
+                    gainNode.gain.setValueAtTime(0.4, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    break;
+                case 'fail':
+                    oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    break;
+                case 'switch':
+                    oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+                    break;
+                case 'engine':
+                    oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+                    oscillator.type = 'sawtooth';
+                    oscillator.frequency.linearRampToValueAtTime(300, audioContext.currentTime + 0.5);
+                    gainNode.gain.setValueAtTime(0.15, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                    break;
+                case 'collision':
+                    oscillator.frequency.setValueAtTime(250, audioContext.currentTime);
+                    oscillator.type = 'square';
+                    gainNode.gain.setValueAtTime(0.25, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    break;
+                case 'screech':
+                    oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+                    oscillator.type = 'sawtooth';
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    break;
+                case 'cheer':
+                    oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+                    oscillator.type = 'triangle';
+                    gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 2);
+                    break;
+            }
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + (type === 'cheer' ? 2 : type === 'win' || type === 'flip' ? 0.5 : 0.3));
+        }
+
+        // Game Switching
+        const gameBtns = document.querySelectorAll('.game-btn');
+        const gameContainers = document.querySelectorAll('.game-container');
+
+        gameBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                gameBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                gameContainers.forEach(c => c.classList.remove('active'));
+                document.getElementById(`${btn.dataset.game}-game`).classList.add('active');
+                playSound('switch');
+            });
+        });
+
+        // Create Particles
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            setInterval(() => {
+                if (Math.random() > 0.7) {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.style.left = Math.random() * 100 + '%';
+                    particle.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                    particle.style.backgroundColor = `hsl(${Math.random() * 360}, 80%, 60%)`;
+                    particlesContainer.appendChild(particle);
+                    setTimeout(() => particle.remove(), 5000);
+                }
+            }, 300);
+        }
+        createParticles();
+
+        // Utility Function
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // RPS Logic
+        let rpsPlayerScore = 0, rpsComputerScore = 0;
+        const rpsChoices = ['rock', 'paper', 'scissors'];
+        const rpsEmojis = { rock: '✊', paper: '✋', scissors: '✌️' };
+        let rpsPlaying = false;
+
+        document.querySelectorAll('.rps-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                if (rpsPlaying) return;
+                rpsPlaying = true;
+                playSound('click');
+                await rpsPlayRound(e.target.dataset.choice);
+                rpsPlaying = false;
+            });
+            btn.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    btn.click();
+                }
+            });
+        });
+
+        async function rpsPlayRound(playerChoice) {
+            document.querySelectorAll('.rps-btn').forEach(btn => btn.disabled = true);
+            const resultEl = document.getElementById('rps-result');
+            resultEl.textContent = 'Choosing...';
+            for (let i = 3; i >= 1; i--) {
+                resultEl.textContent = `${i}...`;
+                playSound('click');
+                await delay(500);
+            }
+            resultEl.textContent = 'GO!';
+            await delay(200);
+
+            const weights = [0.4, 0.3, 0.3];
+            const computerChoice = weightedRandomChoice(rpsChoices, weights);
+            const result = getRPSResult(playerChoice, computerChoice);
+            resultEl.innerHTML = `You: <b>${rpsEmojis[playerChoice]}</b> vs Computer: <b>${rpsEmojis[computerChoice]}</b>.<br><span>${result}</span>`;
+            resultEl.className = `rps-result ${result.toLowerCase()}`;
+            if (result.includes('win')) {
+                rpsPlayerScore++;
+                playSound('win');
+            } else if (result.includes('lose')) {
+                rpsComputerScore++;
+                playSound('lose');
+            } else {
+                playSound('tie');
+            }
+            document.getElementById('rps-player-score').textContent = rpsPlayerScore;
+            document.getElementById('rps-computer-score').textContent = rpsComputerScore;
+            document.querySelectorAll('.rps-btn').forEach(btn => btn.disabled = false);
+        }
+
+        function weightedRandomChoice(choices, weights) {
+            const total = weights.reduce((sum, w) => sum + w, 0);
+            const r = Math.random() * total;
+            let sum = 0;
+            for (let i = 0; i < choices.length; i++) {
+                sum += weights[i];
+                if (r <= sum) return choices[i];
+            }
+            return choices[choices.length - 1];
+        }
+
+        function getRPSResult(player, computer) {
+            if (player === computer) return 'It\'s a tie!';
+            if ((player === 'rock' && computer === 'scissors') || 
+                (player === 'paper' && computer === 'rock') || 
+                (player === 'scissors' && computer === 'paper')) {
+                return 'You win!';
+            }
+            return 'You lose!';
+        }
+
+        document.getElementById('rps-reset').addEventListener('click', () => {
+            rpsPlayerScore = 0;
+            rpsComputerScore = 0;
+            document.getElementById('rps-player-score').textContent = 0;
+            document.getElementById('rps-computer-score').textContent = 0;
+            document.getElementById('rps-result').textContent = 'Choose your move!';
+            playSound('switch');
+        });
+
+        // Tic Tac Toe Logic
+        let tttGameState = Array(9).fill(null);
+        let tttGameActive = true;
+        let tttPlayerScore = 0, tttComputerScore = 0;
+        const tttPlayer = 'X', tttComputer = 'O';
+        const winningConditions = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+        document.querySelectorAll('.ttt-cell').forEach(cell => {
+            cell.addEventListener('click', () => {
+                const index = parseInt(cell.dataset.index);
+                if (tttGameState[index] || !tttGameActive) return;
+                tttMakeMove(index, tttPlayer);
+                if (tttGameActive && tttGameState.some(val => val === null)) {
+                    setTimeout(tttComputerMove, 500);
+                }
+            });
+            cell.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    cell.click();
+                }
+            });
+        });
+
+        function tttMakeMove(index, player) {
+            tttGameState[index] = player;
+            const cell = document.querySelector(`[data-index="${index}"]`);
+            cell.textContent = player;
+            cell.classList.add(player.toLowerCase(), 'placing');
+            cell.setAttribute('aria-label', `Tic Tac Toe cell ${index} with ${player}`);
+            playSound('place');
+
+            const win = tttCheckWin(player);
+            if (win) {
+                document.getElementById('ttt-status').textContent = `Player ${player} wins! 🎉`;
+                tttGameActive = false;
+                win.forEach(i => document.querySelector(`[data-index="${i}"]`).classList.add('win-cell'));
+                if (player === tttPlayer) {
+                    tttPlayerScore++;
+                    playSound('win');
+                } else {
+                    tttComputerScore++;
+                    playSound('lose');
+                }
+                document.getElementById('ttt-player-score').textContent = tttPlayerScore;
+                document.getElementById('ttt-computer-score').textContent = tttComputerScore;
+                setTimeout(tttResetBoard, 2000);
+                return;
+            }
+
+            if (tttGameState.every(val => val !== null)) {
+                document.getElementById('ttt-status').textContent = 'It\'s a draw! 🤝';
+                tttGameActive = false;
+                playSound('tie');
+                setTimeout(tttResetBoard, 2000);
+                return;
+            }
+
+            document.getElementById('ttt-status').textContent = player === tttPlayer ? 'Computer\'s turn' : 'Your turn';
+        }
+
+        function tttCheckWin(player) {
+            return winningConditions.find(cond => cond.every(i => tttGameState[i] === player)) || null;
+        }
+
+        function tttComputerMove() {
+            const bestMove = minimax(tttGameState, tttComputer).index;
+            tttMakeMove(bestMove, tttComputer);
+        }
+
+        function minimax(board, player) {
+            const availableMoves = board.map((val, i) => val === null ? i : null).filter(val => val !== null);
+            if (tttCheckWin(tttPlayer)) return { score: -10 };
+            if (tttCheckWin(tttComputer)) return { score: 10 };
+            if (availableMoves.length === 0) return { score: 0 };
+
+            const moves = [];
+            for (let i of availableMoves) {
+                const move = { index: i };
+                board[i] = player;
+                if (player === tttComputer) {
+                    move.score = minimax(board, tttPlayer).score;
+                } else {
+                    move.score = minimax(board, tttComputer).score;
+                }
+                board[i] = null;
+                moves.push(move);
+            }
+
+            let bestMove;
+            if (player === tttComputer) {
+                let bestScore = -Infinity;
+                for (let move of moves) {
+                    if (move.score > bestScore) {
+                        bestScore = move.score;
+                        bestMove = move;
+                    }
+                }
+            } else {
+                let bestScore = Infinity;
+                for (let move of moves) {
+                    if (move.score < bestScore) {
+                        bestScore = move.score;
+                        bestMove = move;
+                    }
+                }
+            }
+            return bestMove;
+        }
+
+        function tttResetBoard() {
+            tttGameState.fill(null);
+            tttGameActive = true;
+            document.getElementById('ttt-status').textContent = 'Your turn (X)';
+            document.querySelectorAll('.ttt-cell').forEach(cell => {
+                cell.textContent = '';
+                cell.classList.remove('x', 'o', 'placing', 'win-cell');
+                cell.setAttribute('aria-label', `Tic Tac Toe cell ${cell.dataset.index}`);
+            });
+        }
+
+        document.getElementById('ttt-reset').addEventListener('click', () => {
+            tttPlayerScore = 0;
+            tttComputerScore = 0;
+            document.getElementById('ttt-player-score').textContent = 0;
+            document.getElementById('ttt-computer-score').textContent = 0;
+            tttResetBoard();
+            playSound('switch');
+        });
+
+        // Bottle Flip Logic
+        let bottlePlayerScore = 0, bottleComputerScore = 0;
+        let bottlePlaying = false;
+        const playerBottle = document.getElementById('player-bottle');
+        const computerBottle = document.getElementById('computer-bottle');
+
+        playerBottle.addEventListener('click', async () => {
+            if (bottlePlaying) return;
+            bottlePlaying = true;
+            playSound('flip');
+            document.getElementById('bottle-result').textContent = 'Flipping...';
+            playerBottle.classList.add('flipping');
+            computerBottle.classList.add('flipping');
+
+            setTimeout(() => {
+                playerBottle.classList.remove('flipping');
+                computerBottle.classList.remove('flipping');
+                const playerSuccess = Math.random() < 0.7;
+                const computerSuccess = Math.random() < 0.65;
+                if (playerSuccess) {
+                    playerBottle.classList.add('landed');
+                    playSound('success');
+                } else {
+                    playerBottle.classList.add('failed');
+                    playSound('fail');
+                }
+                if (computerSuccess) {
+                    computerBottle.classList.add('landed');
+                    playSound('success');
+                } else {
+                    computerBottle.classList.add('failed');
+                    playSound('fail');
+                }
+
+                let resultText;
+                if (playerSuccess && !computerSuccess) {
+                    bottlePlayerScore++;
+                    resultText = 'You landed it! You win! 🎉';
+                    playSound('win');
+                } else if (!playerSuccess && computerSuccess) {
+                    bottleComputerScore++;
+                    resultText = 'Computer landed it! You lose! 😅';
+                    playSound('lose');
+                } else if (playerSuccess && computerSuccess) {
+                    resultText = 'Both landed! It\'s a tie! 🤝';
+                    playSound('tie');
+                } else {
+                    resultText = 'Both missed! It\'s a tie! 😅';
+                    playSound('tie');
+                }
+
+                document.getElementById('bottle-player-score').textContent = bottlePlayerScore;
+                document.getElementById('bottle-computer-score').textContent = bottleComputerScore;
+                document.getElementById('bottle-result').textContent = resultText;
+
+                setTimeout(() => {
+                    playerBottle.classList.remove('landed', 'failed');
+                    computerBottle.classList.remove('landed', 'failed');
+                    bottlePlaying = false;
+                }, 500);
+            }, 1800);
+        });
+
+        playerBottle.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                playerBottle.click();
+            }
+        });
+
+        document.getElementById('bottle-reset').addEventListener('click', () => {
+            bottlePlayerScore = 0;
+            bottleComputerScore = 0;
+            document.getElementById('bottle-player-score').textContent = 0;
+            document.getElementById('bottle-computer-score').textContent = 0;
+            document.getElementById('bottle-result').textContent = 'Click your bottle to flip!';
+            playSound('switch');
+        });
+
+        // Resume audio on user interaction
+        document.addEventListener('click', () => {
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }, { once: true });
+
+        // Keyboard navigation for game buttons
+        document.querySelectorAll('.game-btn').forEach((btn, index) => {
+            btn.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    btn.click();
+                } else if (e.key === 'ArrowRight') {
+                    const next = gameBtns[(index + 1) % gameBtns.length];
+                    next.focus();
+                } else if (e.key === 'ArrowLeft') {
+                    const prev = gameBtns[(index - 1 + gameBtns.length) % gameBtns.length];
+                    prev.focus();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
